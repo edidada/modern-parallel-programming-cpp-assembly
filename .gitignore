@@ -1,0 +1,6 @@
+# CMake build trees
+build/
+out/
+
+# Example programs write their result images into their own directory
+Chapter*/*/*.png

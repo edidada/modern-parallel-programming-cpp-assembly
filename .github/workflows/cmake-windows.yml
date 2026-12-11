@@ -1,0 +1,87 @@
+name: CMake build and example tests
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: cmake-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  windows-x64:
+    name: Windows x64 (MSVC + MASM)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          cmake --version
+          Get-CimInstance Win32_Processor |
+            Select-Object Name, NumberOfCores, NumberOfLogicalProcessors |
+            Format-List
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DMPP_ENABLE_TESTS=ON -DMPP_TEST_TIMEOUT=600
+
+      - name: Build every example
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Run example tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          if (-not (Test-Path 'build/mpp-examples.txt')) {
+            'No CMake manifest was produced, the build did not get configured.' |
+              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            exit 0
+          }
+
+          $manifest = Get-Content 'build/mpp-examples.txt' | Where-Object { $_ -match '\S' }
+          $hostIsa = ($manifest | Where-Object { $_ -like 'host_isa|*' }) -replace '^host_isa\|', ''
+          $examples = $manifest | Where-Object { $_ -like 'example|*' } | ForEach-Object {
+            $fields = $_ -split '\|'
+            [pscustomobject]@{ Name = $fields[1]; Isa = $fields[2]; Runnable = ($fields[3] -eq 'TRUE') }
+          }
+
+          $path = $env:GITHUB_STEP_SUMMARY
+          '## CMake example build' | Out-File -FilePath $path -Append
+          '' | Out-File -FilePath $path -Append
+          "Runner CPU instruction set: **$hostIsa**" | Out-File -FilePath $path -Append
+          '' | Out-File -FilePath $path -Append
+          '| Instruction set | Examples | Executed here |' | Out-File -FilePath $path -Append
+          '| --- | ---: | ---: |' | Out-File -FilePath $path -Append
+          foreach ($group in ($examples | Group-Object Isa | Sort-Object Name)) {
+            $executed = @($group.Group | Where-Object { $_.Runnable }).Count
+            "| $($group.Name) | $($group.Count) | $executed |" | Out-File -FilePath $path -Append
+          }
+          '' | Out-File -FilePath $path -Append
+          "Total examples built: **$($examples.Count)**" | Out-File -FilePath $path -Append
+
+          $skipped = @($examples | Where-Object { -not $_.Runnable })
+          if ($skipped.Count -gt 0) {
+            '' | Out-File -FilePath $path -Append
+            "Not executed because this runner does not support their instruction set: $($skipped.Name -join ', ')" |
+              Out-File -FilePath $path -Append
+          }
+          exit 0
