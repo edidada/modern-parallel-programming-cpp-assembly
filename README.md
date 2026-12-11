@@ -35,6 +35,13 @@ them, newest first); the CI workflow picks the default generator of the runner i
   book expects them. `-DMPP_TEST_TIMEOUT=<seconds>` changes the per-test limit
   (default 600).
 
+## Learning path
+
+New to the code? [`docs/learning-path.md`](docs/learning-path.md) explains the
+directory and naming conventions, maps every chapter and example to what it
+demonstrates, and gives a staged reading order from the first SIMD example to
+the hand-written MASM versions and the benchmark chapter.
+
 ## Releases
 
 Release v1.0 corresponds to the code in the published book, without corrections or updates.
