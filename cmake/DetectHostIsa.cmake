@@ -15,11 +15,13 @@ function(mpp_detect_host_isa out_var)
     try_run(run_result compile_result
         "${CMAKE_BINARY_DIR}/host-isa-probe"
         "${MPP_HOST_ISA_PROBE_SOURCE}"
+        COMPILE_OUTPUT_VARIABLE compile_output
         RUN_OUTPUT_VARIABLE probe_output)
 
     if(NOT compile_result)
         message(FATAL_ERROR
-            "The host instruction set probe (${MPP_HOST_ISA_PROBE_SOURCE}) failed to compile")
+            "The host instruction set probe (${MPP_HOST_ISA_PROBE_SOURCE}) failed to compile:\n"
+            "${compile_output}")
     endif()
     if(NOT run_result MATCHES "^[0-9]+$")
         message(FATAL_ERROR "The host instruction set probe failed to run: ${run_result}")
