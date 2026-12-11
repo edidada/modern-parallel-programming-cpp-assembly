@@ -39,7 +39,17 @@ jobs:
 
       - name: Configure
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+          # The runner image tracks the newest Visual Studio, so use whichever
+          # Visual Studio generator CMake offers as the default instead of
+          # pinning a version that disappears with the next image update.
+          $generator = $null
+          $default = (cmake --help) | Where-Object { $_ -match '^\s*\*\s+\S' } | Select-Object -First 1
+          if ($default -match '^\s*\*\s+(.+?)\s+=') { $generator = $Matches[1].Trim() }
+          if ($generator -notlike 'Visual Studio *') {
+            throw "The default CMake generator is '$generator'; a Visual Studio generator is required for MSVC and MASM."
+          }
+          "Using CMake generator: $generator"
+          cmake -S . -B build -G $generator -A x64 `
             -DMPP_ENABLE_TESTS=ON -DMPP_TEST_TIMEOUT=600
 
       - name: Build every example

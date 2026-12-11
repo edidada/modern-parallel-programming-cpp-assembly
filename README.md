@@ -20,6 +20,9 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
+Use the Visual Studio generator that matches your installation (`cmake --help` lists
+them, newest first); the CI workflow picks the default generator of the runner image.
+
 - Each `Chapter*/*/*.vcxproj` is read as the manifest of an example: its
   `ClCompile`/`MASM` items become the source list and its
   `EnableEnhancedInstructionSet` setting selects `/arch:AVX`, `/arch:AVX2` or
