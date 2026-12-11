@@ -119,6 +119,13 @@ function(mpp_add_example vcxproj)
             "$<$<COMPILE_LANGUAGE:ASM_MASM>:/I${PROJECT_SOURCE_DIR}/Include>")
     endif()
 
+    # A few examples address static data with 32-bit absolute relocations, which
+    # only link when the image is not large-address-aware; their project files
+    # say so explicitly.
+    if(xml MATCHES "<LargeAddressAware>false</LargeAddressAware>")
+        target_link_options(${target} PRIVATE /LARGEADDRESSAWARE:NO)
+    endif()
+
     set_target_properties(${target} PROPERTIES
         CXX_STANDARD 14
         CXX_STANDARD_REQUIRED ON

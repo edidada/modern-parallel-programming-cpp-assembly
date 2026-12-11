@@ -65,6 +65,9 @@ int main() {
     const bool avx512dq = (leaf7[1] & (1u << 17)) != 0;
     const bool avx512bw = (leaf7[1] & (1u << 30)) != 0;
     const bool avx512vl = (leaf7[1] & (1u << 31)) != 0;
+    std::printf("avx512f=%d avx512dq=%d avx512bw=%d avx512vl=%d xcr0=0x%llx\n",
+                avx512f ? 1 : 0, avx512dq ? 1 : 0, avx512bw ? 1 : 0, avx512vl ? 1 : 0,
+                _xgetbv(0));
     if (avx512f && avx512dq && avx512bw && avx512vl && Xcr0Enabled(Xcr0Avx512)) {
         Report("avx512", 3);
         return 3;
