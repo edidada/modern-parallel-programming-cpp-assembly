@@ -13,7 +13,8 @@
 //-------------------------------------------------------------------------------
 
 #include <cstdio>
-#include <immintrin.h>
+#include <intrin.h>     // __cpuid, __cpuidex
+#include <immintrin.h>  // _xgetbv
 
 namespace {
 
