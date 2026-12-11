@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Show toolchain
         run: |
@@ -61,37 +61,45 @@ jobs:
       - name: Publish job summary
         if: always()
         run: |
-          if (-not (Test-Path 'build/mpp-examples.txt')) {
-            'No CMake manifest was produced, the build did not get configured.' |
-              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-            exit 0
+          $lines = [System.Collections.Generic.List[string]]::new()
+          $lines.Add('## CMake example build')
+          $lines.Add('')
+
+          $manifestPath = 'build/mpp-examples.txt'
+          if (-not (Test-Path $manifestPath)) {
+            $lines.Add('No CMake manifest was produced; configuration did not complete.')
+          }
+          else {
+            $manifest = Get-Content $manifestPath | Where-Object { $_ -match '\S' }
+            $hostIsa = ($manifest | Where-Object { $_ -like 'host_isa|*' }) -replace '^host_isa\|', ''
+            $examples = $manifest | Where-Object { $_ -like 'example|*' } | ForEach-Object {
+              $fields = $_ -split '\|'
+              [pscustomobject]@{
+                Name = $fields[1]
+                Isa = $fields[2]
+                Runnable = ($fields[3] -eq 'TRUE')
+              }
+            }
+
+            $lines.Add("Runner CPU instruction set: **$hostIsa**")
+            $lines.Add('')
+            $lines.Add('| Instruction set | Examples built | Executed on this runner |')
+            $lines.Add('| --- | ---: | ---: |')
+            foreach ($group in ($examples | Group-Object Isa | Sort-Object Name)) {
+              $executed = @($group.Group | Where-Object { $_.Runnable }).Count
+              $lines.Add("| $($group.Name) | $($group.Count) | $executed |")
+            }
+            $lines.Add('')
+            $lines.Add("Total examples built: **$($examples.Count)**")
+
+            $skipped = @($examples | Where-Object { -not $_.Runnable })
+            if ($skipped.Count -gt 0) {
+              $lines.Add('')
+              $lines.Add('Not executed because this runner does not support their instruction set: ' +
+                ($skipped.Name -join ', '))
+            }
           }
 
-          $manifest = Get-Content 'build/mpp-examples.txt' | Where-Object { $_ -match '\S' }
-          $hostIsa = ($manifest | Where-Object { $_ -like 'host_isa|*' }) -replace '^host_isa\|', ''
-          $examples = $manifest | Where-Object { $_ -like 'example|*' } | ForEach-Object {
-            $fields = $_ -split '\|'
-            [pscustomobject]@{ Name = $fields[1]; Isa = $fields[2]; Runnable = ($fields[3] -eq 'TRUE') }
-          }
-
-          $path = $env:GITHUB_STEP_SUMMARY
-          '## CMake example build' | Out-File -FilePath $path -Append
-          '' | Out-File -FilePath $path -Append
-          "Runner CPU instruction set: **$hostIsa**" | Out-File -FilePath $path -Append
-          '' | Out-File -FilePath $path -Append
-          '| Instruction set | Examples | Executed here |' | Out-File -FilePath $path -Append
-          '| --- | ---: | ---: |' | Out-File -FilePath $path -Append
-          foreach ($group in ($examples | Group-Object Isa | Sort-Object Name)) {
-            $executed = @($group.Group | Where-Object { $_.Runnable }).Count
-            "| $($group.Name) | $($group.Count) | $executed |" | Out-File -FilePath $path -Append
-          }
-          '' | Out-File -FilePath $path -Append
-          "Total examples built: **$($examples.Count)**" | Out-File -FilePath $path -Append
-
-          $skipped = @($examples | Where-Object { -not $_.Runnable })
-          if ($skipped.Count -gt 0) {
-            '' | Out-File -FilePath $path -Append
-            "Not executed because this runner does not support their instruction set: $($skipped.Name -join ', ')" |
-              Out-File -FilePath $path -Append
-          }
+          $lines | Write-Output
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           exit 0
