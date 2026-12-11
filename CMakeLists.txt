@@ -35,6 +35,10 @@ option(MPP_ENABLE_TESTS "Register every example that the host can execute with C
 option(MPP_DETECT_HOST_ISA "Probe the host CPU for AVX/AVX2/AVX-512 support" ON)
 set(MPP_TEST_TIMEOUT 600 CACHE STRING "CTest timeout for a single example in seconds")
 
+if(MPP_ENABLE_TESTS)
+    enable_testing()
+endif()
+
 if(MPP_DETECT_HOST_ISA)
     mpp_detect_host_isa(MPP_HOST_ISA_LEVEL)
 else()
